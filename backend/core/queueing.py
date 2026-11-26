@@ -32,3 +32,17 @@ def result(user, token):
     if data['status'] != 'ready':
         raise HTTPException(409, detail='等待计算完成后再提交')
     return data
+
+
+def publish_ready(token, owner, result_payload, input_payload=None):
+    """把已在请求内算完的结果写成 compute 令牌，兼容轮询 /compute/{token} 的客户端。
+
+    Redis 不可用时静默跳过：同步接口本身已经返回完整结果，令牌桥只是兼容层。
+    """
+    try:
+        broker.set(f'compute:{token}', json.dumps(
+            {'owner': owner, 'status': 'ready', 'input': input_payload,
+             'result': result_payload}, allow_nan=False), ex=86400)
+        return True
+    except Exception:
+        return False

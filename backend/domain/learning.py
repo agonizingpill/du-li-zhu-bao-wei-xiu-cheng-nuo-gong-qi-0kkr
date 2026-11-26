@@ -13,6 +13,17 @@ from domain.shop_history import work_orders
 QUANTILES = (0.2, 0.8)
 
 def calculate(data):
+    # 排约原批：对批内每个候选复用同一个现有工期模型。
+    if isinstance(data, dict) and data.get('kind') == 'witness_batch':
+        items = []
+        for item in data.get('items', []):
+            modeled = calculate({
+                'minutes': item['minutes'], 'mass': item['mass'],
+                'stones': item['stones'], 'backlog': item['backlog'],
+            })
+            items.append({**item, **modeled})
+        return {'algorithm': 'QuantileRegressor', 'kind': 'witness_batch',
+                'seed': 1088, 'items': items}
     records = list(work_orders())
     x = np.array([row[:4] for row in records], dtype=float)
     y = np.array([row[4] for row in records], dtype=float)

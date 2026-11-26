@@ -1,5 +1,6 @@
         import {workspace} from '../workspace.js';
         import {el} from '../dom.js';
+        import {witnessBoard} from '../witness-board.js';
 
         const page = {
   "title": "金工工序与见证",
@@ -105,5 +106,5 @@
         export const key = "bench_steps";
         export async function render(root, role) {
           await workspace(root, role, page);
-
+          await witnessBoard(root, role);
         }

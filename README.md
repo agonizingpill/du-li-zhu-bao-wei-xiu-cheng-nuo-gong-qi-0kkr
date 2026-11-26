@@ -67,3 +67,13 @@ SQL 实体与约束在 `backend/domain` 下维护。前端使用原生 ES module
 工台 A/B 每个日历日仅接受一张现行票。签发区间从开工日开始，用 P80 日数折成闭区间。模型采用小店历史中的总工台分钟、饰件总重、贵重石数、排队单数，签发前复核工序快照和贵重石见证。日期重叠或重复签发返回明确原因。重排保留前序票编号、修订理由和原窗口，只有新窗口满足全部规则后同时更新状态。日期占用条和分位范围条直接读取后端记录。
 
 演示文案不含个人姓名、地址、付款或实物运输信息。三个角色状态映射分别见 `backend/core/roles.py` 与 `frontend/src/store.js`；市面实际工期以诊断和双方约定为准。
+
+### 贵重石拆装补第二签排约
+
+每天为“已有第一签、尚缺第二签”的贵重石拆装留一个名额，班长在「工序与双见证」页面底部排约看板操作（`frontend/src/witness-board.js`）。
+
+- 开算 `POST /bench_steps/start-batch`（同义：`/witness_batches/open`、`/witness_invites/schedule` 等）：冻结当时候选、各自客户期望日和原排序，写入 `witness_batches`。对每件复用 `domain.learning.calculate` 的 P80 日数，自见证日按闭区间推最晚完工日 `见证日 + upper_days - 1`；按 `期望日 − 最晚完工日` 余量升序，同分按 `pieces.arrived` 签收先后（再以编号兜底）。
+- 确认邀约 `POST /bench_steps/confirm-invite`（同义：`/witness_invites/confirm-invite`、`POST /witness_invites`）：按原批冻结排序向下找，实时跳过其间已补齐双见证的件；`witness_invites.day` 唯一约束保证每天至多一张邀约，PostgreSQL 另用事务咨询锁串行化，两人并发同日以先落账者为准（后者 409 并回带胜出邀约号）。
+- 中断恢复 `POST /witness_batches/resume`：批次与原排序持久化，恢复后续算同一原批；同邀约编号或 `Idempotency-Key` 重试幂等返回原邀约，不重复占名额。
+- 查询 `GET /witness_invites`（可 `?day=YYYY-MM-DD`）、`/witness_invites/latest`、`/witness_invites/by-day/{day}`、`GET /witness_board`：返回约到的饰件、`latest_finish` 以及 `margin_days`/`early_days`/`late_days`/`forecast`（预计早/晚几天）。开算时用 `expectations` 映射（`{"JW-001":"2026-12-20"}`）或 `candidates: [{"piece","expected_day"}]` 传入各件客户期望日。
+
